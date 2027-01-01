@@ -1,10 +1,41 @@
 # provenbazaar
 
-Which of your MCP servers are up, and whose tools changed since you allowed them? And before your agent uses a service it does not know: is there one that does this, does it work now, and does it still ask to be paid at the same address and price as before?
+Do you build an MCP server? See what an agent gets from it, and what you should mend. Do you use some? See which are up, whose tools changed since you allowed them, and how much of your agent's context they take up. And before your agent uses a service it does not know: is there one that does this, does it work now, and does it still ask to be paid at the same address and price?
 
 [Proven Bazaar](https://provenbazaar.com) is a free directory of MCP servers and pay-per-use (x402) APIs. It checks them itself and publishes what it saw. This package asks it, from the command line or from your program. No key, no account, no dependencies. Node 18.3 or later.
 
-## Your own servers
+## Test a server that you build
+
+```
+npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
+```
+
+It asks the server the way an agent does, at this moment, and says what came of it (an example, with a made-up server):
+
+```
+TO MEND: An agent can use it now, without an account.
+"Acme Notes" 2.1.0, 5 tools, about 800 tokens of an agent's context
+
+To mend:
+  - Tools without a description. export: an agent chooses a tool by its description. Say what it does, and when to use it.
+
+Could be better:
+  - Tools that do not say whether they change something. 2 of 5 tools have neither readOnlyHint nor destructiveHint in their annotations. ...
+
+Fine: It opens a conversation; It tells newer clients that it speaks the older protocol; It shows 5 tools; The list costs an agent about 800 tokens.
+```
+
+Any MCP server on the internet, listed at Proven Bazaar or not. Some five to ten labelled requests are sent to it; no tool is called, no key is sent, nothing is paid, and nothing of its answers is kept. At a pay-per-use address (x402) you see whether its payment request can be read and what it asks for. Please test servers that you run or use.
+
+In a build: the exit status is 0 when there is nothing to mend, 4 when there is, and 5 when it was not tested because its host asked the checker to stay away.
+
+```yaml
+- run: npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
+```
+
+The same in the browser: https://provenbazaar.com/test
+
+## The servers that you use
 
 ```
 npx github:provenbazaarregister-cpu/provenbazaar scan
@@ -22,6 +53,7 @@ Sent to provenbazaar.com: these 2 addresses and nothing else of the file.
    https://weather.example.com/mcp
    up, works without an account (checked 2027-01-01, answered 24 of 24 checks in 30 days)
    2026-12-30  TOOLS CHANGED: get_hail (new); get_rain (described in another way)
+   its tools take up about 640 tokens of the context
    https://provenbazaar.com/listing/ag_...
 
 2. notes
@@ -59,6 +91,7 @@ GO: It answered our latest check (Jan 1, 05:10 UTC) as an MCP server should, wit
 
 | Command | What you get |
 | --- | --- |
+| `test <address>` | What an agent gets from an MCP server at this moment, and what to mend |
 | `find <what you need, in words>` | The best few services that answered the latest check, with price, address and record. `--max 0.01`, `--kind mcp` or `paid_api`, `--no-account`, `--limit 1` to `5`, `--now` |
 | `check <address>` | One verdict, `go`, `careful`, `hold` or `no record`, with the reason. Add `--pay-to`, `--network`, `--asset` and `--amount` from the answer 402 of the service, and that is compared with what was seen. `--now` looks at the service at this moment |
 | `scan [<file> ...]` | Your own servers, as above. `--days 7` |
@@ -85,11 +118,12 @@ if (!unmet) {
 
 - `find(need, { maxPriceUsd, kind, noAccount, now, limit, network, lang })`
 - `check(address, { payTo, network, asset, amount, now })`
+- `testServer(address)`: the test of a server; `ok` is true when there is nothing to mend
 - `checkMany(addresses, { sameHost })`: what is on record for up to 50 addresses at once
 - `changes(ids, { since })` and `seen(payTo, { url })`
 - `checkBeforePaying(address, option)`: for x402 clients. `option` is what the service asks for in its answer 402. It never throws and answers within four seconds, so it can stand in front of every payment: [more about it](https://github.com/provenbazaarregister-cpu/before-paying).
 
-`find`, `check`, `changes` and `seen` throw a `BazaarError` with a `status` when something went wrong. Every field of the answers: https://provenbazaar.com/docs
+`find`, `check`, `testServer`, `changes` and `seen` throw a `BazaarError` with a `status` when something went wrong. Every field of the answers: https://provenbazaar.com/docs
 
 ## For your agent
 

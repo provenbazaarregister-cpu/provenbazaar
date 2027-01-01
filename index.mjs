@@ -1,4 +1,4 @@
-// Proven Bazaar from a program: find an MCP server or a pay-per-use (x402) API that answered its latest check, and check one before you call or pay it.
+// Proven Bazaar from a program: find an MCP server or a pay-per-use (x402) API that answered its latest check, check one before you call or pay it, and test one that you build.
 // SPDX-License-Identifier: MIT. Copyright (c) 2027 Proven Bazaar. The licence is for this code, not for the data that the service gives.
 //
 //   import { find, check } from 'provenbazaar';
@@ -12,7 +12,7 @@
 export { checkBeforePaying, reportOutcome, REASONS } from './before-paying.mjs';
 
 export const HOME = 'https://provenbazaar.com';
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 /** What went wrong: `status` is the HTTP status, or 0 when there was no answer. `retryAfter`: seconds to wait, if the service said so. */
 export class BazaarError extends Error {
@@ -66,6 +66,16 @@ export async function find(need, { maxPriceUsd, kind, noAccount, now, limit, net
 export async function check(address, { payTo, network, asset, amount, now, full, ...how } = {}) {
   if (typeof address !== 'string' || !address.trim()) throw new TypeError('check() takes the address of a service');
   return ask('/v1/check', { url: address.trim(), pay_to: payTo, network, asset, amount, now, detail: full ? 'full' : 'short' }, how);
+}
+
+/**
+ * Tests an MCP server that you build or run, listed there or not, at this moment: does it open a conversation, does it say how to sign in, are its tools fit for a model, and about
+ * how many tokens of its context do they take up. At a pay-per-use address (x402): whether its payment request can be read. No tool is called, and nothing is paid.
+ * -> { ok, answer: 'works' | 'needs_sign_in' | 'needs_payment' | 'does_not_work' | 'not_tested', says, to_mend, could_be_better, fine, server, tools, ... }
+ */
+export async function testServer(address, how = {}) {
+  if (typeof address !== 'string' || !address.trim()) throw new TypeError('testServer() takes the address of an MCP server');
+  return ask('/v1/test', { url: address.trim() }, { timeout: 60000, ...how });
 }
 
 /** What changed at up to 50 services (ids of listings) since a time: price, pay-to address, tools, down, up. -> { changes, listings, next_url, ... } */

@@ -1,7 +1,7 @@
 {
   "name": "provenbazaar",
-  "version": "1.0.0",
-  "description": "Check your own MCP servers (which are up, whose tools changed), find MCP servers and pay-per-use (x402) APIs that work, and check one before your agent calls or pays it. Command line and library. Free, no key, no dependencies.",
+  "version": "1.1.0",
+  "description": "Test your MCP server: what does an agent get from it, and what should you mend? See which of the servers you use are up, whose tools changed and how many tokens they take. Find MCP servers and x402 APIs that work. Free, no key, no dependencies.",
   "type": "module",
   "bin": {
     "provenbazaar": "cli.mjs"
@@ -33,6 +33,9 @@
   "keywords": [
     "mcp",
     "mcp-server",
+    "mcp-test",
+    "mcp-validator",
+    "testing",
     "model-context-protocol",
     "x402",
     "ai-agents",

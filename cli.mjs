@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// provenbazaar on the command line: find a service for an agent that works, and check one before you call or pay it. `provenbazaar help` says how.
+// provenbazaar on the command line: test your MCP server, look after the ones you use, find a service that works, and check one before you call or pay it. `provenbazaar help` says how.
 // SPDX-License-Identifier: MIT. Copyright (c) 2027 Proven Bazaar.
 
 import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
-import { find, check, checkMany, changes, seen, BazaarError, HOME, VERSION } from './index.mjs';
+import { find, check, checkMany, changes, seen, testServer, BazaarError, HOME, VERSION } from './index.mjs';
 import { ownLists } from './own-lists.mjs';
 
-const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works, and check one before you call or pay it.
+const HELP = `provenbazaar ${VERSION}: test your MCP server, look after the ones you use, and find services for AI agents that work.
+
+  provenbazaar test <address of your server>    what an agent gets from it at this moment, and what you should mend
+      Any MCP server on the internet, listed there or not. At a pay-per-use address (x402): whether its payment request can be read.
+      Some five to ten requests are sent to it. No tool is called, no key is sent, nothing is paid.
 
   provenbazaar find <what you need, in words>   the best few services that answered our latest check
       --max <dollars>      the most one call may cost, such as 0.01
@@ -20,7 +24,8 @@ const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works
       --pay-to, --network, --asset, --amount    what it asks you to pay, from its answer 402: compared with what we saw
       --now                look at it this moment
 
-  provenbazaar scan [<file> ...]                your own MCP servers: which are up, which want an account, whose tools changed
+  provenbazaar scan [<file> ...]                the MCP servers you use: which are up, which want an account, whose tools changed
+                                                and how much of your agent's context they take up
       without a file it reads the lists of Claude, Cursor, VS Code, Windsurf, Codex and Gemini CLI on this computer
       --days <1 to 30>     how far back changes are shown (30 without it)
       Only addresses are sent, without what stands behind a question mark. None with something like a key in it, none of your own network.
@@ -34,6 +39,7 @@ const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works
   For all of them: --json gives the whole answer as data.
 
 Exit status: 0 found, or "go"; 3 careful; 4 hold; 5 nothing found, or no record; 2 not understood; 1 something went wrong.
+Of test: 0 there is nothing to mend; 4 there is; 5 it was not tested, because its host asked our checker to stay away.
 Of scan: 0 all that we know are up; 3 tools changed at one of them; 4 one is down; 5 there was nothing to look up.
 
 As an MCP server for your agent: ${HOME}/mcp (how to add it: ${HOME}/connect)
@@ -67,6 +73,7 @@ const changeText = (c) => (c.type === 'tools' ? `${dayOf(c.at)}  TOOLS CHANGED: 
   : c.type === 'down' ? `${dayOf(c.at)}  stopped answering` : c.type === 'up' ? `${dayOf(c.at)}  answered again` : c.type === 'price' || c.type === 'pay_to' ? `${dayOf(c.at)}  ${c.type === 'price' ? 'new price' : 'new pay-to address'}` : '');
 const shortPath = (file) => (file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file);
 const isDown = (s) => s.listed && ['not_answering', 'not_found'].includes(s.checks.status);
+const about = (n) => `about ${(n >= 1000 ? Math.round(n / 100) * 100 : Math.max(10, Math.round(n / 10) * 10)).toLocaleString('en-US')} tokens`;
 const scanStatus = ({ servers }) => (servers.some(isDown) ? 4 : servers.some((s) => s.listed && s.changes.some((c) => c.type === 'tools')) ? 3 : servers.some((s) => s.listed) ? 0 : 5);
 
 function scanText({ read, sent, servers, not_sent: left, more }, files) {
@@ -86,8 +93,11 @@ function scanText({ read, sent, servers, not_sent: left, more }, files) {
     lines.push(...told.slice(0, 5).map((t) => `   ${t}`));
     if (told.length > 5) lines.push(`   and ${told.length - 5} more changes`);
     if (!told.length && s.tools && s.tools.same_since) lines.push(`   its ${s.tools.count} tools are the same since ${dayOf(s.tools.same_since)}`);
+    if (s.tools && s.tools.tokens_about) lines.push(`   its tools take up ${about(s.tools.tokens_about)} of the context`);
     lines.push(`   ${plain(s.page)}`);
   });
+  const weighed = servers.filter((s) => s.tools && s.tools.tokens_about);
+  if (weighed.length > 1) lines.push('', `Together the tools of ${weighed.length === servers.length ? 'these servers' : `${weighed.length} of these servers`} take up ${about(weighed.reduce((n, s) => n + s.tools.tokens_about, 0))} of your agent's context, unless your program loads tools only when it needs them.`);
   const of = (why) => left.filter((s) => s.why === why).map((s) => plain(s.name) || 'one without a name').join(', ');
   const rest = [['here', 'On this computer, nothing to ask'], ['private', 'On your own network, not sent'], ['key', 'Not sent, something in the address looks like a key']].filter(([why]) => of(why)).map(([why, words]) => `${words}: ${of(why)}`);
   if (rest.length) lines.push('', ...rest);
@@ -97,7 +107,24 @@ function scanText({ read, sent, servers, not_sent: left, more }, files) {
   return lines.join('\n').trim();
 }
 
+// ---------------------------------------------------------------- test
+
+function testText(a) {
+  const findings = (title, list) => (list && list.length ? ['', `${title}:`, ...list.map((f) => `  - ${plain(f.what)}. ${plain(f.why)}`)] : []);
+  const t = a.tools;
+  const facts = [a.server && a.server.name ? `"${plain(a.server.name)}"${a.server.version ? ` ${plain(a.server.version)}` : ''}` : '', t ? `${t.count}${t.more ? ' or more' : ''} tool${t.count === 1 ? '' : 's'}, ${about(t.tokens_about)} of an agent's context` : ''].filter(Boolean).join(', ');
+  return [
+    `${a.ok ? 'OK' : a.answer === 'not_tested' ? 'NOT TESTED' : 'TO MEND'}: ${plain(a.says)}`, facts, ...findings('To mend', a.to_mend), ...findings('Could be better', a.could_be_better),
+    ...(a.fine && a.fine.length ? ['', `Fine: ${a.fine.map((f) => plain(f.what)).join('; ')}.`] : []), '', plain(a.our_record || a.to_be_found),
+  ].filter((line, i, all) => line !== undefined && !(line === '' && all[i - 1] === '')).join('\n').trim();
+}
+
 const COMMANDS = {
+  async test([address, ...rest], o, how) {
+    if (rest.length) throw new Usage('test takes one address');
+    const answer = await testServer(address, how);
+    return { answer, text: testText(answer), status: answer.ok ? 0 : answer.answer === 'not_tested' ? 5 : 4 };
+  },
   async find(words, o, how) {
     const limit = o.limit === undefined ? undefined : Number(o.limit);
     if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= 5)) throw new Usage('--limit is a number from 1 to 5');
@@ -160,6 +187,7 @@ const OPTIONS = {
   all: { json: flag, home: text, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } },
   find: { max: text, kind: text, 'no-account': flag, limit: text, now: flag },
   check: { 'pay-to': text, network: text, asset: text, amount: text, now: flag },
+  test: {},
   changes: { since: text },
   scan: { days: text },
   seen: { url: text },
@@ -179,7 +207,7 @@ export async function run(argv, { out = (line) => console.log(line), err = (line
     }
     const { values, positionals } = given;
     if (values.help) { out(HELP); return 0; }
-    if (!positionals.length && name !== 'scan') throw new Usage(`${name} needs ${{ find: 'what you look for, in words', check: 'the address of a service', changes: 'the id of a listing (ag_...)', seen: 'a pay-to address' }[name]}`);
+    if (!positionals.length && name !== 'scan') throw new Usage(`${name} needs ${{ find: 'what you look for, in words', check: 'the address of a service', test: 'the address of your MCP server', changes: 'the id of a listing (ag_...)', seen: 'a pay-to address' }[name]}`);
     const made = await COMMANDS[name](positionals, values, { agent: `provenbazaar-cli/${VERSION}`, ...(values.home || process.env.PROVENBAZAAR_HOME ? { home: values.home || process.env.PROVENBAZAAR_HOME } : {}) });
     out(values.json ? JSON.stringify(made.answer, null, 2) : made.text);
     return made.status;

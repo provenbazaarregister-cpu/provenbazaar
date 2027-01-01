@@ -26,6 +26,16 @@ export interface CheckAnswer { url: string; verdict: Verdict; service?: Record<s
 export interface CheckOptions extends How { payTo?: string; network?: string; asset?: string; amount?: string | number; now?: boolean; full?: boolean; }
 export declare function check(address: string, options?: CheckOptions): Promise<CheckAnswer>;
 
+export interface Finding { id: string; what: string; why: string; }
+export interface TestAnswer {
+  url: string; ok: boolean; answer: 'works' | 'needs_sign_in' | 'needs_payment' | 'does_not_work' | 'not_tested'; says: string;
+  to_mend: Finding[]; could_be_better: Finding[]; fine: Finding[];
+  server?: { name?: string; version?: string; protocol: string; also_speaks?: string }; tools?: { count: number; more?: boolean; tokens_about: number; names: string[] };
+  [more: string]: unknown;
+}
+/** Tests an MCP server at this moment. It waits up to a minute. */
+export declare function testServer(address: string, options?: How): Promise<TestAnswer>;
+
 export declare function changes(ids: string | string[], options?: How & { since?: string | Date }): Promise<{ changes: Array<Record<string, unknown>>; [more: string]: unknown }>;
 export interface ManyResult { url: string | null; match: 'endpoint' | 'none'; verdict?: Verdict; listings: Array<Record<string, unknown>>; on_the_same_host?: Array<{ id: string; name: string; endpoint: string; page: string }>; [more: string]: unknown; }
 export declare function checkMany(addresses: string | string[], options?: How & { sameHost?: boolean }): Promise<{ count: number; results: ManyResult[]; [more: string]: unknown }>;
