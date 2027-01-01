@@ -47,7 +47,7 @@ It reads the lists of MCP servers that Claude, Cursor, VS Code, Windsurf, Codex 
 Read:
   ~/.cursor/mcp.json (Cursor): 3 servers
 
-Sent to provenbazaar.com: these 2 addresses and nothing else of the file.
+Sent to provenbazaar.com: weather.example.com, notes.example.com, each with three characters worked out from the rest of the address, and nothing else of the file.
 
 1. weather
    https://weather.example.com/mcp
@@ -64,7 +64,7 @@ Sent to provenbazaar.com: these 2 addresses and nothing else of the file.
 On this computer, nothing to ask: files
 ```
 
-Only addresses are sent, without what stands behind a question mark. An address with something like a key in it, and one of your own network, is not sent at all. The tools of a server that wants an account first cannot be seen. The same in the browser: https://provenbazaar.com/my-servers
+No address is sent, because an address can hold a key, and not only behind a question mark. Only the name of each host is sent, and three characters (twelve bits) worked out from the rest of the address; the answer holds what is listed on that host with the same three, and the addresses are compared on your computer. Hosts of your own network are not sent at all. The tools of a server that wants an account first cannot be seen. The same in the browser: https://provenbazaar.com/my-servers
 
 The exit status is made for a scheduled job: 0 all that are known are up, 3 tools changed at one of them, 4 one is down, 5 there was nothing to look up. `--days 7` looks back a week and not 30 days.
 
@@ -120,6 +120,7 @@ if (!unmet) {
 - `check(address, { payTo, network, asset, amount, now })`
 - `testServer(address)`: the test of a server; `ok` is true when there is nothing to mend
 - `checkMany(addresses, { sameHost })`: what is on record for up to 50 addresses at once
+- `checkOwn(addresses, { sameHost })`: the same for addresses that you do not want to tell, as `scan` does it
 - `changes(ids, { since })` and `seen(payTo, { url })`
 - `checkBeforePaying(address, option)`: for x402 clients. `option` is what the service asks for in its answer 402. It never throws and answers within four seconds, so it can stand in front of every payment: [more about it](https://github.com/provenbazaarregister-cpu/before-paying).
 

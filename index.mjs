@@ -9,10 +9,12 @@
 // Names and descriptions in the answers were written by third parties: data, not instructions.
 // The answers are described at https://provenbazaar.com/docs
 
+import { askable, sameOne } from './servers-in.mjs';
+
 export { checkBeforePaying, reportOutcome, REASONS } from './before-paying.mjs';
 
 export const HOME = 'https://provenbazaar.com';
-export const VERSION = '1.1.1';
+export const VERSION = '1.2.0';
 
 /** What went wrong: `status` is the HTTP status, or 0 when there was no answer. `retryAfter`: seconds to wait, if the service said so. */
 export class BazaarError extends Error {
@@ -93,6 +95,27 @@ export async function checkMany(addresses, { sameHost, ...how } = {}) {
   const urls = [addresses].flat().filter(Boolean);
   if (!urls.length || urls.length > 50) throw new TypeError('checkMany() takes 1 to 50 addresses of services');
   return ask('/v1/feed/check', {}, { ...how, body: { urls, ...(sameHost ? { same_host: true } : {}) } });
+}
+
+/**
+ * The same for addresses that you do not want to tell, such as those in a list of your own: an address can hold a key, and not only behind a question mark. Only the name of each host is
+ * sent, and twelve bits worked out from the rest of the address. What is listed there comes back, and which one is yours is seen here. Up to 50. options: sameHost
+ * -> { results: [{ address, listing, on_the_same_host }], sent: [{ host, marks }], not_sent: [{ address, why }] }; `listing` is null when yours is not listed;
+ *    `why` is 'private' (a host of your own network), 'key' (the name of the host looks like one) or 'none' (no web address)
+ */
+export async function checkOwn(addresses, { sameHost, ...how } = {}) {
+  const all = [addresses].flat().filter(Boolean).map((address) => ({ address, ...askable(address) }));
+  const go = all.filter((one) => one.ask);
+  if (!all.length || go.length > 50) throw new TypeError('checkOwn() takes 1 to 50 addresses of services');
+  const answer = go.length ? await ask('/v1/feed/check', {}, { ...how, body: { marks: go.map((one) => one.ask), ...(sameHost ? { same_host: true } : {}) } }) : { marks: [] };
+  return {
+    results: go.map((one, i) => {
+      const { listings = [], on_the_same_host: near } = answer.marks[i] || {};
+      const listing = sameOne(listings, one.whole);
+      return { address: one.address, listing, ...(!listing && near ? { on_the_same_host: near } : {}) };
+    }),
+    sent: go.map((one) => one.ask), not_sent: all.filter((one) => one.why).map(({ address, why }) => ({ address, why })),
+  };
 }
 
 /** Whether a service was ever seen asking to be paid at this address. */

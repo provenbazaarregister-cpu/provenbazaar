@@ -39,6 +39,11 @@ export declare function testServer(address: string, options?: How): Promise<Test
 export declare function changes(ids: string | string[], options?: How & { since?: string | Date }): Promise<{ changes: Array<Record<string, unknown>>; [more: string]: unknown }>;
 export interface ManyResult { url: string | null; match: 'endpoint' | 'none'; verdict?: Verdict; listings: Array<Record<string, unknown>>; on_the_same_host?: Array<{ id: string; name: string; endpoint: string; page: string }>; [more: string]: unknown; }
 export declare function checkMany(addresses: string | string[], options?: How & { sameHost?: boolean }): Promise<{ count: number; results: ManyResult[]; [more: string]: unknown }>;
+/** For addresses that you do not want to tell: only the name of each host is sent, and twelve bits worked out from the rest of the address. */
+export declare function checkOwn(addresses: string | string[], options?: How & { sameHost?: boolean }): Promise<{
+  results: Array<{ address: string; listing: Record<string, unknown> | null; on_the_same_host?: Array<{ id: string; name: string; endpoint: string; page: string }> }>;
+  sent: Array<{ host: string; marks: string[] }>; not_sent: Array<{ address: string; why: 'private' | 'key' | 'none' }>;
+}>;
 export declare function seen(payTo: string, options?: How & { url?: string }): Promise<Record<string, unknown>>;
 
 export interface Seen {

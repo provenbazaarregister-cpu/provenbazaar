@@ -4,7 +4,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { serversIn, sendable } from './servers-in.mjs';
+import { serversIn, askable } from './servers-in.mjs';
 
 const MOST = 20_000_000; // (the file of Claude Code holds much else)
 
@@ -29,7 +29,7 @@ export function places({ home = homedir(), here = process.cwd(), platform = proc
 
 /**
  * Reads the lists: of these files, or of the usual places. A file that is named and cannot be read is an error; a usual place without a file is none.
- * -> { read: [{ program, file, servers }], servers: [{ name, in, send, cut } or { name, in, why, command }] }
+ * -> { read: [{ program, file, servers }], servers: [{ name, in, address } or { name, in, why, command }] }; an address can hold a key: it is for this computer alone
  */
 export async function ownLists(files = [], where = {}) {
   const read = [];
@@ -46,11 +46,11 @@ export async function ownLists(files = [], where = {}) {
     const found = serversIn(text.replace(/^\ufeff/, ''));
     read.push({ program, file, servers: found.length });
     for (const one of found) {
-      const can = one.address ? sendable(one.address) : { why: 'here' };
-      const key = can.send || `${can.why} ${one.name} ${one.command || one.address}`;
+      const { ask, whole, why } = one.address ? askable(one.address) : { why: 'here' };
+      const key = ask ? `${ask.host}${whole.replace(/\?.*$/, '')}` : `${why} ${one.name} ${one.command || one.address}`;
       const had = servers.get(key);
       if (had) had.in.push(file);
-      else servers.set(key, { name: one.name, in: [file], ...(one.command ? { command: one.command } : {}), ...can });
+      else servers.set(key, { name: one.name, in: [file], ...(one.command ? { command: one.command } : {}), ...(ask ? { address: one.address } : { why }) });
     }
   }
   return { read, servers: [...servers.values()] };

@@ -4,7 +4,7 @@
 
 import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
-import { find, check, checkMany, changes, seen, testServer, BazaarError, HOME, VERSION } from './index.mjs';
+import { find, check, checkOwn, changes, seen, testServer, BazaarError, HOME, VERSION } from './index.mjs';
 import { ownLists } from './own-lists.mjs';
 
 const HELP = `provenbazaar ${VERSION}: test your MCP server, look after the ones you use, and find services for AI agents that work.
@@ -28,7 +28,7 @@ const HELP = `provenbazaar ${VERSION}: test your MCP server, look after the ones
                                                 and how much of your agent's context they take up
       without a file it reads the lists of Claude, Cursor, VS Code, Windsurf, Codex and Gemini CLI on this computer
       --days <1 to 30>     how far back changes are shown (30 without it)
-      Only addresses are sent, without what stands behind a question mark. None with something like a key in it, none of your own network.
+      No address is sent: an address can hold a key. Only the name of each host is, and three characters worked out from the rest. None of your own network.
 
   provenbazaar changes <id> [<id> ...]          what changed at these listings: price, pay-to address, tools, down, up
       --since <time>       such as 2027-01-01
@@ -78,7 +78,8 @@ const scanStatus = ({ servers }) => (servers.some(isDown) ? 4 : servers.some((s)
 
 function scanText({ read, sent, servers, not_sent: left, more }, files) {
   const lines = read.length ? ['Read:', ...read.map((r) => `  ${shortPath(r.file)}${r.program ? ` (${r.program})` : ''}: ${r.servers} server${r.servers === 1 ? '' : 's'}`)] : [files.length ? '' : 'No list of MCP servers in the usual places on this computer. Give the file: provenbazaar scan <file>'];
-  if (sent.length) lines.push('', `Sent to ${new URL(HOME).host}: ${sent.length === 1 ? 'this address' : `these ${sent.length} addresses`} and nothing else of ${read.length === 1 ? 'the file' : 'the files'}.`);
+  const hosts = [...new Set(sent.map((s) => s.host))];
+  if (sent.length) lines.push('', `Sent to ${new URL(HOME).host}: ${hosts.map(plain).join(', ')}, each with three characters worked out from the rest of the address, and nothing else of ${read.length === 1 ? 'the file' : 'the files'}.`);
   servers.forEach((s, i) => {
     lines.push('', `${i + 1}. ${plain(s.name) || plain(s.address)}`, `   ${plain(s.address)}`);
     if (!s.listed) {
@@ -99,7 +100,7 @@ function scanText({ read, sent, servers, not_sent: left, more }, files) {
   const weighed = servers.filter((s) => s.tools && s.tools.tokens_about);
   if (weighed.length > 1) lines.push('', `Together the tools of ${weighed.length === servers.length ? 'these servers' : `${weighed.length} of these servers`} take up ${about(weighed.reduce((n, s) => n + s.tools.tokens_about, 0))} of your agent's context, unless your program loads tools only when it needs them.`);
   const of = (why) => left.filter((s) => s.why === why).map((s) => plain(s.name) || 'one without a name').join(', ');
-  const rest = [['here', 'On this computer, nothing to ask'], ['private', 'On your own network, not sent'], ['key', 'Not sent, something in the address looks like a key']].filter(([why]) => of(why)).map(([why, words]) => `${words}: ${of(why)}`);
+  const rest = [['here', 'On this computer, nothing to ask'], ['private', 'On your own network, not sent'], ['key', 'Not sent, the name of the host looks like a key']].filter(([why]) => of(why)).map(([why, words]) => `${words}: ${of(why)}`);
   if (rest.length) lines.push('', ...rest);
   if (more) lines.push('', `${more} more are in your lists: at most 50 are looked up at once.`);
   const ids = servers.filter((s) => s.listed).map((s) => s.id);
@@ -159,16 +160,18 @@ const COMMANDS = {
     const days = o.days === undefined ? 30 : Number(o.days);
     if (!(Number.isInteger(days) && days >= 1 && days <= 30)) throw new Usage('--days is a number from 1 to 30');
     const { read, servers } = await ownLists(files);
-    const remote = servers.filter((s) => s.send);
-    const answer = { read, sent: remote.slice(0, 50).map((s) => s.send), servers: [], not_sent: servers.filter((s) => !s.send).map(({ name, why, in: of }) => ({ name, why, in: of })) };
+    const remote = servers.filter((s) => s.address);
+    const answer = { read, sent: [], servers: [], not_sent: servers.filter((s) => !s.address).map(({ name, why, in: of }) => ({ name, why, in: of })) };
     if (remote.length > 50) answer.more = remote.length - 50;
-    if (answer.sent.length) {
-      const { results } = await checkMany(answer.sent, { sameHost: true, ...how });
-      const ids = results.flatMap((r) => (r.listings.length ? [r.listings[0].id] : []));
+    if (remote.length) {
+      const { results, sent } = await checkOwn(remote.slice(0, 50).map((s) => s.address), { sameHost: true, ...how });
+      answer.sent = sent;
+      const ids = results.flatMap((r) => (r.listing ? [r.listing.id] : []));
       const news = ids.length ? (await changes(ids, { since: new Date(Date.now() - days * 86400000 + 3600000), ...how })).changes || [] : [];
       answer.servers = results.map((r, i) => {
-        const [mine] = r.listings;
-        return { name: remote[i].name, address: remote[i].send, in: remote[i].in, listed: !!mine, ...(mine ? { id: mine.id, page: mine.page, checks: mine.checks, ...(mine.tools ? { tools: mine.tools } : {}), changes: news.filter((c) => c.id === mine.id) } : { on_the_same_host: r.on_the_same_host || [] }) };
+        const mine = r.listing;
+        // (The address as it is listed, which everybody may see. Of one that is not listed the host alone: what this prints may be passed on, and the path can hold a key.)
+        return { name: remote[i].name, address: mine ? mine.endpoint : `https://${sent[i].host}/...`, in: remote[i].in, listed: !!mine, ...(mine ? { id: mine.id, page: mine.page, checks: mine.checks, ...(mine.tools ? { tools: mine.tools } : {}), changes: news.filter((c) => c.id === mine.id) } : { on_the_same_host: r.on_the_same_host || [] }) };
       });
     }
     return { answer, text: scanText(answer, files), status: scanStatus(answer) };
