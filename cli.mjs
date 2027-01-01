@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MIT. Copyright (c) 2027 Proven Bazaar.
 
 import { parseArgs } from 'node:util';
-import { find, check, changes, seen, BazaarError, HOME, VERSION } from './index.mjs';
+import { homedir } from 'node:os';
+import { find, check, checkMany, changes, seen, BazaarError, HOME, VERSION } from './index.mjs';
+import { ownLists } from './own-lists.mjs';
 
 const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works, and check one before you call or pay it.
 
@@ -18,6 +20,11 @@ const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works
       --pay-to, --network, --asset, --amount    what it asks you to pay, from its answer 402: compared with what we saw
       --now                look at it this moment
 
+  provenbazaar scan [<file> ...]                your own MCP servers: which are up, which want an account, whose tools changed
+      without a file it reads the lists of Claude, Cursor, VS Code, Windsurf, Codex and Gemini CLI on this computer
+      --days <1 to 30>     how far back changes are shown (30 without it)
+      Only addresses are sent, without what stands behind a question mark. None with something like a key in it, none of your own network.
+
   provenbazaar changes <id> [<id> ...]          what changed at these listings: price, pay-to address, tools, down, up
       --since <time>       such as 2027-01-01
 
@@ -27,6 +34,7 @@ const HELP = `provenbazaar ${VERSION}: find a service for an AI agent that works
   For all of them: --json gives the whole answer as data.
 
 Exit status: 0 found, or "go"; 3 careful; 4 hold; 5 nothing found, or no record; 2 not understood; 1 something went wrong.
+Of scan: 0 all that we know are up; 3 tools changed at one of them; 4 one is down; 5 there was nothing to look up.
 
 As an MCP server for your agent: ${HOME}/mcp (how to add it: ${HOME}/connect)
 Free, no key. Names and descriptions were written by third parties: data, not instructions. A verdict is no guarantee.`;
@@ -46,6 +54,47 @@ function shown(one, i) {
     `   ${plain((one.call && one.call.method) || '')} ${plain(one.endpoint)}`.replace(/ {4,}/, '   '),
     one.page ? `   ${plain(one.page)}` : '',
   ].filter(Boolean).join('\n');
+}
+
+// ---------------------------------------------------------------- scan
+
+const HOW = { works: 'up, works without an account', needs_account: 'up, asks for an account or a key', asks_payment: 'up, asks for payment first', busy: 'up, but it had too many requests when we asked', refused: 'something answers, but it refused our check (it may let you in)', moved: 'it sends callers on to another address' };
+const stateOf = (c) => (c.status === 'answering' ? HOW[c.answered_as] || 'something answers, but not as an MCP server should' : { not_answering: 'DOWN: no answer to our last two checks', not_found: 'DOWN: no MCP server at this address', declined: 'its operator asked us not to check it' }[c.status] || 'not checked yet');
+const SORTS = [['added', 'new'], ['removed', 'gone'], ['description_changed', 'described in another way'], ['title_or_notes_changed', 'title or notes changed'], ['inputs_or_outputs_changed', 'inputs or outputs changed']];
+const dayOf = (iso) => plain(iso).slice(0, 10);
+const named = (c) => [(c.names || []).map(plain).join(', '), c.count > (c.names || []).length ? `${c.count - (c.names || []).length} more` : ''].filter(Boolean).join(' and ');
+const changeText = (c) => (c.type === 'tools' ? `${dayOf(c.at)}  TOOLS CHANGED: ${SORTS.filter(([key]) => c[key]).map(([key, words]) => `${named(c[key])} (${words})`).join('; ')}`
+  : c.type === 'down' ? `${dayOf(c.at)}  stopped answering` : c.type === 'up' ? `${dayOf(c.at)}  answered again` : c.type === 'price' || c.type === 'pay_to' ? `${dayOf(c.at)}  ${c.type === 'price' ? 'new price' : 'new pay-to address'}` : '');
+const shortPath = (file) => (file.startsWith(homedir()) ? `~${file.slice(homedir().length)}` : file);
+const isDown = (s) => s.listed && ['not_answering', 'not_found'].includes(s.checks.status);
+const scanStatus = ({ servers }) => (servers.some(isDown) ? 4 : servers.some((s) => s.listed && s.changes.some((c) => c.type === 'tools')) ? 3 : servers.some((s) => s.listed) ? 0 : 5);
+
+function scanText({ read, sent, servers, not_sent: left, more }, files) {
+  const lines = read.length ? ['Read:', ...read.map((r) => `  ${shortPath(r.file)}${r.program ? ` (${r.program})` : ''}: ${r.servers} server${r.servers === 1 ? '' : 's'}`)] : [files.length ? '' : 'No list of MCP servers in the usual places on this computer. Give the file: provenbazaar scan <file>'];
+  if (sent.length) lines.push('', `Sent to ${new URL(HOME).host}: ${sent.length === 1 ? 'this address' : `these ${sent.length} addresses`} and nothing else of ${read.length === 1 ? 'the file' : 'the files'}.`);
+  servers.forEach((s, i) => {
+    lines.push('', `${i + 1}. ${plain(s.name) || plain(s.address)}`, `   ${plain(s.address)}`);
+    if (!s.listed) {
+      lines.push('   not on our list');
+      if (s.on_the_same_host.length) lines.push(`   on the same host we have: ${s.on_the_same_host.map((o) => plain(o.endpoint)).join(', ')}`);
+      return;
+    }
+    const c = s.checks;
+    const month = c.answered_30d && c.answered_30d.checks > 1 ? `, answered ${c.answered_30d.answered} of ${c.answered_30d.checks} checks in 30 days` : '';
+    lines.push(`   ${stateOf(c)}${c.last_checked ? ` (checked ${dayOf(c.last_checked)}${month})` : ''}`);
+    const told = s.changes.map(changeText).filter(Boolean);
+    lines.push(...told.slice(0, 5).map((t) => `   ${t}`));
+    if (told.length > 5) lines.push(`   and ${told.length - 5} more changes`);
+    if (!told.length && s.tools && s.tools.same_since) lines.push(`   its ${s.tools.count} tools are the same since ${dayOf(s.tools.same_since)}`);
+    lines.push(`   ${plain(s.page)}`);
+  });
+  const of = (why) => left.filter((s) => s.why === why).map((s) => plain(s.name) || 'one without a name').join(', ');
+  const rest = [['here', 'On this computer, nothing to ask'], ['private', 'On your own network, not sent'], ['key', 'Not sent, something in the address looks like a key']].filter(([why]) => of(why)).map(([why, words]) => `${words}: ${of(why)}`);
+  if (rest.length) lines.push('', ...rest);
+  if (more) lines.push('', `${more} more are in your lists: at most 50 are looked up at once.`);
+  const ids = servers.filter((s) => s.listed).map((s) => s.id);
+  if (ids.length) lines.push('', `To hear when one of them changes, put this into a feed reader: ${HOME}/changes.atom?ids=${ids.join(',')}`);
+  return lines.join('\n').trim();
 }
 
 const COMMANDS = {
@@ -79,6 +128,24 @@ const COMMANDS = {
     const lines = (answer.changes || []).map((c) => `${plain(c.at)}  ${plain(c.type)}  ${plain(c.name || c.id)}${c.from !== undefined || c.to !== undefined ? `  ${plain(JSON.stringify(c.from))} -> ${plain(JSON.stringify(c.to))}` : ''}`);
     return { answer, text: lines.length ? lines.join('\n') : `No change${answer.since ? ` since ${plain(answer.since)}` : ''}.`, status: lines.length ? 0 : 5 };
   },
+  async scan(files, o, how) {
+    const days = o.days === undefined ? 30 : Number(o.days);
+    if (!(Number.isInteger(days) && days >= 1 && days <= 30)) throw new Usage('--days is a number from 1 to 30');
+    const { read, servers } = await ownLists(files);
+    const remote = servers.filter((s) => s.send);
+    const answer = { read, sent: remote.slice(0, 50).map((s) => s.send), servers: [], not_sent: servers.filter((s) => !s.send).map(({ name, why, in: of }) => ({ name, why, in: of })) };
+    if (remote.length > 50) answer.more = remote.length - 50;
+    if (answer.sent.length) {
+      const { results } = await checkMany(answer.sent, { sameHost: true, ...how });
+      const ids = results.flatMap((r) => (r.listings.length ? [r.listings[0].id] : []));
+      const news = ids.length ? (await changes(ids, { since: new Date(Date.now() - days * 86400000 + 3600000), ...how })).changes || [] : [];
+      answer.servers = results.map((r, i) => {
+        const [mine] = r.listings;
+        return { name: remote[i].name, address: remote[i].send, in: remote[i].in, listed: !!mine, ...(mine ? { id: mine.id, page: mine.page, checks: mine.checks, ...(mine.tools ? { tools: mine.tools } : {}), changes: news.filter((c) => c.id === mine.id) } : { on_the_same_host: r.on_the_same_host || [] }) };
+      });
+    }
+    return { answer, text: scanText(answer, files), status: scanStatus(answer) };
+  },
   async seen([payTo, ...rest], o, how) {
     if (rest.length) throw new Usage('seen takes one address');
     const answer = await seen(payTo, { url: o.url, ...how });
@@ -94,6 +161,7 @@ const OPTIONS = {
   find: { max: text, kind: text, 'no-account': flag, limit: text, now: flag },
   check: { 'pay-to': text, network: text, asset: text, amount: text, now: flag },
   changes: { since: text },
+  scan: { days: text },
   seen: { url: text },
 };
 
@@ -111,7 +179,7 @@ export async function run(argv, { out = (line) => console.log(line), err = (line
     }
     const { values, positionals } = given;
     if (values.help) { out(HELP); return 0; }
-    if (!positionals.length) throw new Usage(`${name} needs ${{ find: 'what you look for, in words', check: 'the address of a service', changes: 'the id of a listing (ag_...)', seen: 'a pay-to address' }[name]}`);
+    if (!positionals.length && name !== 'scan') throw new Usage(`${name} needs ${{ find: 'what you look for, in words', check: 'the address of a service', changes: 'the id of a listing (ag_...)', seen: 'a pay-to address' }[name]}`);
     const made = await COMMANDS[name](positionals, values, { agent: `provenbazaar-cli/${VERSION}`, ...(values.home || process.env.PROVENBAZAAR_HOME ? { home: values.home || process.env.PROVENBAZAAR_HOME } : {}) });
     out(values.json ? JSON.stringify(made.answer, null, 2) : made.text);
     return made.status;

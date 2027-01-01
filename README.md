@@ -1,10 +1,42 @@
 # provenbazaar
 
-Before your agent uses a service it does not know: is there one that does this, does it work now, and does it still ask to be paid at the same address and price as before?
+Which of your MCP servers are up, and whose tools changed since you allowed them? And before your agent uses a service it does not know: is there one that does this, does it work now, and does it still ask to be paid at the same address and price as before?
 
 [Proven Bazaar](https://provenbazaar.com) is a free directory of MCP servers and pay-per-use (x402) APIs. It checks them itself and publishes what it saw. This package asks it, from the command line or from your program. No key, no account, no dependencies. Node 18.3 or later.
 
-## On the command line
+## Your own servers
+
+```
+npx github:provenbazaarregister-cpu/provenbazaar scan
+```
+
+It reads the lists of MCP servers that Claude, Cursor, VS Code, Windsurf, Codex and Gemini CLI keep on your computer, or the files you name, and shows for each server what the daily checks of Proven Bazaar saw (an example, with made-up servers):
+
+```
+Read:
+  ~/.cursor/mcp.json (Cursor): 3 servers
+
+Sent to provenbazaar.com: these 2 addresses and nothing else of the file.
+
+1. weather
+   https://weather.example.com/mcp
+   up, works without an account (checked 2027-01-01, answered 24 of 24 checks in 30 days)
+   2026-12-30  TOOLS CHANGED: get_hail (new); get_rain (described in another way)
+   https://provenbazaar.com/listing/ag_...
+
+2. notes
+   https://notes.example.com/mcp
+   up, asks for an account or a key (checked 2027-01-01, answered 24 of 24 checks in 30 days)
+   https://provenbazaar.com/listing/ag_...
+
+On this computer, nothing to ask: files
+```
+
+Only addresses are sent, without what stands behind a question mark. An address with something like a key in it, and one of your own network, is not sent at all. The tools of a server that wants an account first cannot be seen. The same in the browser: https://provenbazaar.com/my-servers
+
+The exit status is made for a scheduled job: 0 all that are known are up, 3 tools changed at one of them, 4 one is down, 5 there was nothing to look up. `--days 7` looks back a week and not 30 days.
+
+## Finding and checking services
 
 ```
 npx github:provenbazaarregister-cpu/provenbazaar find "weather forecast for a city" --max 0.01
@@ -29,10 +61,11 @@ GO: It answered our latest check (Jan 1, 05:10 UTC) as an MCP server should, wit
 | --- | --- |
 | `find <what you need, in words>` | The best few services that answered the latest check, with price, address and record. `--max 0.01`, `--kind mcp` or `paid_api`, `--no-account`, `--limit 1` to `5`, `--now` |
 | `check <address>` | One verdict, `go`, `careful`, `hold` or `no record`, with the reason. Add `--pay-to`, `--network`, `--asset` and `--amount` from the answer 402 of the service, and that is compared with what was seen. `--now` looks at the service at this moment |
+| `scan [<file> ...]` | Your own servers, as above. `--days 7` |
 | `changes <id> ...` | What changed at these listings: price, pay-to address, tools, down, up. `--since 2027-01-01` |
 | `seen <pay-to address>` | Whether a service was ever seen asking to be paid there. `--url <address>` for one service |
 
-`--json` gives the whole answer as data. The exit status can be used in a script: 0 for `go` or something found, 3 `careful`, 4 `hold`, 5 nothing found or no record.
+`--json` gives the whole answer as data. The exit status of `find` and `check` can be used in a script: 0 for `go` or something found, 3 `careful`, 4 `hold`, 5 nothing found or no record.
 
 ```
 provenbazaar check "$URL" && ./call-it.sh "$URL"
@@ -52,6 +85,7 @@ if (!unmet) {
 
 - `find(need, { maxPriceUsd, kind, noAccount, now, limit, network, lang })`
 - `check(address, { payTo, network, asset, amount, now })`
+- `checkMany(addresses, { sameHost })`: what is on record for up to 50 addresses at once
 - `changes(ids, { since })` and `seen(payTo, { url })`
 - `checkBeforePaying(address, option)`: for x402 clients. `option` is what the service asks for in its answer 402. It never throws and answers within four seconds, so it can stand in front of every payment: [more about it](https://github.com/provenbazaarregister-cpu/before-paying).
 

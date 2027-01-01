@@ -75,6 +75,16 @@ export async function changes(ids, { since, ...how } = {}) {
   return ask('/v1/changes', { ids: list.join(','), since: since instanceof Date ? since.toISOString() : since }, how);
 }
 
+/**
+ * What is on record for up to 50 addresses at once, in the order asked. options: sameHost (for an address that is not listed: up to three others on its host)
+ * -> { results: [{ url, match, verdict, listings, on_the_same_host }], ... }
+ */
+export async function checkMany(addresses, { sameHost, ...how } = {}) {
+  const urls = [addresses].flat().filter(Boolean);
+  if (!urls.length || urls.length > 50) throw new TypeError('checkMany() takes 1 to 50 addresses of services');
+  return ask('/v1/feed/check', {}, { ...how, body: { urls, ...(sameHost ? { same_host: true } : {}) } });
+}
+
 /** Whether a service was ever seen asking to be paid at this address. */
 export async function seen(payTo, { url, ...how } = {}) {
   if (typeof payTo !== 'string' || !payTo.trim()) throw new TypeError('seen() takes a pay-to address');
