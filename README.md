@@ -7,9 +7,11 @@ Before your agent uses a service it does not know: is there one that does this, 
 ## On the command line
 
 ```
-npx provenbazaar find "weather forecast for a city" --max 0.01
-npx provenbazaar check https://api.example.com/data
+npx github:provenbazaarregister-cpu/provenbazaar find "weather forecast for a city" --max 0.01
+npx github:provenbazaarregister-cpu/provenbazaar check https://api.example.com/data
 ```
+
+(This is the address of this repository. The package is not on npm yet: a package of this name there is not ours until this line is gone.)
 
 What comes back (an example, with a made-up service):
 
