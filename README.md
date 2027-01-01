@@ -7,7 +7,7 @@ Do you build an MCP server? See what an agent gets from it, and what you should 
 ## Test a server that you build
 
 ```
-npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
+npx provenbazaar test https://example.com/mcp
 ```
 
 It asks the server the way an agent does, at this moment, and says what came of it (an example, with a made-up server):
@@ -31,7 +31,7 @@ Any MCP server on the internet, listed at Proven Bazaar or not. Some five to ten
 In a build: the exit status is 0 when there is nothing to mend, 4 when there is, and 5 when it was not tested: its host asked the checker to stay away, or refused the request.
 
 ```yaml
-- run: npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
+- run: npx provenbazaar test https://example.com/mcp
 ```
 
 The same in the browser: https://provenbazaar.com/test
@@ -39,7 +39,7 @@ The same in the browser: https://provenbazaar.com/test
 ## The servers that you use
 
 ```
-npx github:provenbazaarregister-cpu/provenbazaar scan
+npx provenbazaar scan
 ```
 
 It reads the lists of MCP servers that Claude, Cursor, VS Code, Windsurf, Codex and Gemini CLI keep on your computer, or the files you name, and shows for each server what the daily checks of Proven Bazaar saw (an example, with made-up servers):
@@ -72,11 +72,9 @@ The exit status is made for a scheduled job: 0 all that are known are up, 3 tool
 ## Finding and checking services
 
 ```
-npx github:provenbazaarregister-cpu/provenbazaar find "weather forecast for a city" --max 0.01
-npx github:provenbazaarregister-cpu/provenbazaar check https://api.example.com/data
+npx provenbazaar find "weather forecast for a city" --max 0.01
+npx provenbazaar check https://api.example.com/data
 ```
-
-(This is the address of this repository. The package is not on npm yet: a package of this name there is not ours until this line is gone.)
 
 What comes back (an example, with a made-up service):
 
