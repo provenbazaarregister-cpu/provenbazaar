@@ -13,8 +13,27 @@ jobs:
         node: [18, 20, 22, 24]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
       - run: node --test
+  # Once against the real service: what it answers is what this package reads.
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node cli.mjs find "weather forecast for a city" --max 0.01 --limit 2
+      - run: node cli.mjs find "web search" --kind mcp --no-account --limit 1 --json
+      - run: node cli.mjs check https://mcp.deepwiki.com/mcp
+      - run: |
+          node --input-type=module -e '
+          import { find, changes, seen, checkBeforePaying } from "./index.mjs";
+          const { results: [first] } = await find("weather forecast", { kind: "paid_api", limit: 1 });
+          console.log(first.endpoint, (await changes(first.id)).changes.length, "changes");
+          console.log((await seen("0x0000000000000000000000000000000000000001")).because);
+          const { result, reasons, verdict } = await checkBeforePaying(first.endpoint, {});
+          console.log(result, reasons, verdict && verdict.answer);'
