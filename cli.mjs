@@ -39,7 +39,7 @@ const HELP = `provenbazaar ${VERSION}: test your MCP server, look after the ones
   For all of them: --json gives the whole answer as data.
 
 Exit status: 0 found, or "go"; 3 careful; 4 hold; 5 nothing found, or no record; 2 not understood; 1 something went wrong.
-Of test: 0 there is nothing to mend; 4 there is; 5 it was not tested, because its host asked our checker to stay away.
+Of test: 0 there is nothing to mend; 4 there is; 5 it was not tested: its host asked our checker to stay away, or refused our request.
 Of scan: 0 all that we know are up; 3 tools changed at one of them; 4 one is down; 5 there was nothing to look up.
 
 As an MCP server for your agent: ${HOME}/mcp (how to add it: ${HOME}/connect)

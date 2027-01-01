@@ -12,7 +12,7 @@
 export { checkBeforePaying, reportOutcome, REASONS } from './before-paying.mjs';
 
 export const HOME = 'https://provenbazaar.com';
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 
 /** What went wrong: `status` is the HTTP status, or 0 when there was no answer. `retryAfter`: seconds to wait, if the service said so. */
 export class BazaarError extends Error {

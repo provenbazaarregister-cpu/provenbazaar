@@ -27,7 +27,7 @@ Fine: It opens a conversation; It tells newer clients that it speaks the older p
 
 Any MCP server on the internet, listed at Proven Bazaar or not. Some five to ten labelled requests are sent to it; no tool is called, no key is sent, nothing is paid, and nothing of its answers is kept. At a pay-per-use address (x402) you see whether its payment request can be read and what it asks for. Please test servers that you run or use.
 
-In a build: the exit status is 0 when there is nothing to mend, 4 when there is, and 5 when it was not tested because its host asked the checker to stay away.
+In a build: the exit status is 0 when there is nothing to mend, 4 when there is, and 5 when it was not tested: its host asked the checker to stay away, or refused the request.
 
 ```yaml
 - run: npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
