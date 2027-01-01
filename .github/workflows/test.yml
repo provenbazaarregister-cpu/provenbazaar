@@ -28,7 +28,10 @@ jobs:
           node-version: 24
       - run: node cli.mjs find "weather forecast for a city" --max 0.01 --limit 2
       - run: node cli.mjs find "web search" --kind mcp --no-account --limit 1 --json
+      # The test reaches the service, which does not test itself and says so (status 1).
+      - run: node cli.mjs test https://provenbazaar.com/mcp 2>&1 | grep "our own address"
       # As somebody runs it who has only the address.
+      - run: npx --yes https://provenbazaar.com/provenbazaar.tgz version | grep "$(node -p 'require(\"./package.json\").version')"
       - run: npx --yes https://provenbazaar.com/provenbazaar.tgz find "web search" --kind mcp --limit 1
         working-directory: ${{ runner.temp }}
       - run: |
