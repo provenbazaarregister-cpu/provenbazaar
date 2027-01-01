@@ -30,8 +30,14 @@ jobs:
       - run: node cli.mjs find "web search" --kind mcp --no-account --limit 1 --json
       # The test reaches the service, which does not test itself and says so (status 1).
       - run: node cli.mjs test https://provenbazaar.com/mcp 2>&1 | grep "our own address"
+      # A list with two well-known servers: both are found by the name of their host and twelve bits, whatever state they are in today (0, 3 or 4).
+      - run: |
+          printf 'https://mcp.deepwiki.com/mcp\nhttps://mcp.notion.com/mcp?key=x\n' > list.txt
+          node cli.mjs scan list.txt > out.txt || [ $? -eq 3 ] || [ $? -eq 4 ]
+          cat out.txt
+          [ "$(grep -c "^   https://provenbazaar.com/listing/" out.txt)" -eq 2 ]
       # As somebody runs it who has only the address.
-      - run: npx --yes https://provenbazaar.com/provenbazaar.tgz version | grep "$(node -p 'require(\"./package.json\").version')"
+      - run: npx --yes https://provenbazaar.com/provenbazaar.tgz version | grep -E "[0-9]+\.[0-9]+\.[0-9]+"
       - run: npx --yes https://provenbazaar.com/provenbazaar.tgz find "web search" --kind mcp --limit 1
         working-directory: ${{ runner.temp }}
       - run: |

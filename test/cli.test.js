@@ -26,7 +26,7 @@ before(async () => {
       req.on('data', (part) => { body += part; }).on('end', () => {
         bodies.push(body);
         const listing = (id, checks, tools) => [{ id, endpoint: `https://${id.slice(3)}.example/mcp`, page: `https://x.test/listing/${id}`, checks: { last_checked: '2027-01-01T05:00:00.000Z', answered_30d: { checks: 30, answered: 29 }, ...checks }, ...(tools ? { tools } : {}) }];
-        const KNOWN = { 'https://rain.example/mcp': listing('ag_rain', { status: 'answering', answered_as: 'works' }, { count: 9, tokens_about: 9000 }), 'https://calm.example/mcp': listing('ag_calm', { status: 'answering', answered_as: 'needs_account' }, { count: 4, same_since: '2026-12-28T00:00:00.000Z', tokens_about: 640 }), 'https://gone.example/mcp': listing('ag_gone', { status: 'not_answering' }) };
+        const KNOWN = { 'https://rain.example/mcp': listing('ag_rain', { status: 'answering', answered_as: 'works' }, { count: 9, tokens_about: 9000 }), 'https://calm.example/mcp': listing('ag_calm', { status: 'answering', answered_as: 'needs_account' }, { count: 4, same_since: '2026-12-28T00:00:00.000Z', tokens_about: 640 }), 'https://gone.example/mcp': listing('ag_gone', { status: 'not_answering' }), 'https://shut.example/mcp': listing('ag_shut', { status: 'answering', answered_as: 'works' }, { status: 'sign_in_required' }) };
         const asks = JSON.parse(body);
         if (asks.marks) return say(200, { count: 0, results: [], marks: asks.marks.map(({ host, marks }) => ({ host, marks, listings: marks.includes(markOf('/mcp')) ? KNOWN[`https://${host}/mcp`] || [] : [], ...(host.includes('near') ? { on_the_same_host: [{ id: 'ag_n', name: 'Near\u001b[31m', endpoint: 'https://near.example/other', page: 'https://x.test/n' }] } : {}) })) });
         say(200, { count: 1, results: asks.urls.map((address) => ({ url: address, match: KNOWN[address] ? 'endpoint' : 'none', verdict: { answer: 'go', because: '', reasons: [] }, listings: KNOWN[address] || [], ...(address.includes('near') ? { on_the_same_host: [{ id: 'ag_n', name: 'Near\u001b[31m', endpoint: 'https://near.example/other', page: 'https://x.test/n' }] } : {}) })) });
@@ -49,6 +49,7 @@ before(async () => {
     }
     if (url.pathname === '/v1/check') return say(200, { verdict: { answer: url.searchParams.get('url').split('/').pop(), because: 'Because.', reasons: [] }, service: { page: 'https://x.test/p' }, if_it_fails: [one] });
     if (url.pathname === '/v1/changes' && url.searchParams.get('ids').includes('ag_rain')) return say(200, { changes: [{ id: 'ag_rain', type: 'tools', at: '2026-12-30T03:00:00.000Z', added: { count: 3, names: ['get_hail\u001b[2J'] }, description_changed: { count: 1, names: ['get_rain'] } }, { id: 'ag_rain', type: 'down', at: '2026-12-29T03:00:00.000Z' }] });
+    if (url.pathname === '/v1/changes' && url.searchParams.get('ids') === 'ag_shut') return say(200, { more: true, changes: Array.from({ length: 7 }, (_, i) => ({ id: 'ag_shut', type: i % 2 ? 'up' : 'down', at: `2026-12-2${i}T03:00:00.000Z` })) });
     if (url.pathname === '/v1/changes') return say(200, { since: '2027-01-01', changes: url.searchParams.get('ids') === 'ag_0' ? [] : [{ at: '2027-01-01T00:00:00Z', type: 'price', id: 'ag_1', from: { usd: 1 }, to: { usd: 2 } }] });
     return say(200, { answer: url.searchParams.get('pay_to') === '0x1' ? 'seen' : 'not_seen', because: 'Said.' });
   }).listen(0, '127.0.0.1');
@@ -141,6 +142,9 @@ test('scan: the lists of this computer are read, only addresses leave it, and th
     const data = JSON.parse(json);
     assert.doesNotMatch(json, /SECRET|3f2504e0/);
     assert.deepEqual([data.servers.length, data.servers[0].in.length, data.not_sent.map((s) => s.why)], [4, 2, ['here', 'private']]);
+    writeFileSync(join(work, 'shut.txt'), 'https://shut.example/mcp');
+    const shut = (await runIn(where, 'scan', 'shut.txt')).out;
+    assert.ok(shut.includes('   up, opens without an account and shows its tools only after a sign-in (checked') && shut.includes('\n   and 2 or more changes\n'), shut);
     writeFileSync(join(work, 'one.txt'), 'https://gone.example/mcp');
     assert.equal((await runIn(where, 'scan', 'one.txt')).status, 4);
     writeFileSync(join(work, 'two.txt'), 'https://calm.example/mcp');

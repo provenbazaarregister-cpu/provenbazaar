@@ -66,6 +66,7 @@ function shown(one, i) {
 
 const HOW = { works: 'up, works without an account', needs_account: 'up, asks for an account or a key', asks_payment: 'up, asks for payment first', busy: 'up, but it had too many requests when we asked', refused: 'something answers, but it refused our check (it may let you in)', moved: 'it sends callers on to another address' };
 const stateOf = (c) => (c.status === 'answering' ? HOW[c.answered_as] || 'something answers, but not as an MCP server should' : { not_answering: 'DOWN: no answer to our last two checks', not_found: 'DOWN: no MCP server at this address', declined: 'its operator asked us not to check it' }[c.status] || 'not checked yet');
+const stateWith = (s) => (s.checks.status === 'answering' && s.checks.answered_as === 'works' && s.tools && s.tools.status === 'sign_in_required' ? 'up, opens without an account and shows its tools only after a sign-in' : stateOf(s.checks));
 const SORTS = [['added', 'new'], ['removed', 'gone'], ['description_changed', 'described in another way'], ['title_or_notes_changed', 'title or notes changed'], ['inputs_or_outputs_changed', 'inputs or outputs changed']];
 const dayOf = (iso) => plain(iso).slice(0, 10);
 const named = (c) => [(c.names || []).map(plain).join(', '), c.count > (c.names || []).length ? `${c.count - (c.names || []).length} more` : ''].filter(Boolean).join(' and ');
@@ -76,7 +77,7 @@ const isDown = (s) => s.listed && ['not_answering', 'not_found'].includes(s.chec
 const about = (n) => `about ${(n >= 1000 ? Math.round(n / 100) * 100 : Math.max(10, Math.round(n / 10) * 10)).toLocaleString('en-US')} tokens`;
 const scanStatus = ({ servers }) => (servers.some(isDown) ? 4 : servers.some((s) => s.listed && s.changes.some((c) => c.type === 'tools')) ? 3 : servers.some((s) => s.listed) ? 0 : 5);
 
-function scanText({ read, sent, servers, not_sent: left, more }, files) {
+function scanText({ read, sent, servers, not_sent: left, more, changes_cut: cut }, files) {
   const lines = read.length ? ['Read:', ...read.map((r) => `  ${shortPath(r.file)}${r.program ? ` (${r.program})` : ''}: ${r.servers} server${r.servers === 1 ? '' : 's'}`)] : [files.length ? '' : 'No list of MCP servers in the usual places on this computer. Give the file: provenbazaar scan <file>'];
   const hosts = [...new Set(sent.map((s) => s.host))];
   if (sent.length) lines.push('', `Sent to ${new URL(HOME).host}: ${hosts.map(plain).join(', ')}, each with three characters worked out from the rest of the address, and nothing else of ${read.length === 1 ? 'the file' : 'the files'}.`);
@@ -89,10 +90,10 @@ function scanText({ read, sent, servers, not_sent: left, more }, files) {
     }
     const c = s.checks;
     const month = c.answered_30d && c.answered_30d.checks > 1 ? `, answered ${c.answered_30d.answered} of ${c.answered_30d.checks} checks in 30 days` : '';
-    lines.push(`   ${stateOf(c)}${c.last_checked ? ` (checked ${dayOf(c.last_checked)}${month})` : ''}`);
+    lines.push(`   ${stateWith(s)}${c.last_checked ? ` (checked ${dayOf(c.last_checked)}${month})` : ''}`);
     const told = s.changes.map(changeText).filter(Boolean);
     lines.push(...told.slice(0, 5).map((t) => `   ${t}`));
-    if (told.length > 5) lines.push(`   and ${told.length - 5} more changes`);
+    if (told.length > 5) lines.push(`   and ${told.length - 5} ${cut ? 'or more' : 'more'} change${told.length === 6 && !cut ? '' : 's'}`);
     if (!told.length && s.tools && s.tools.same_since) lines.push(`   its ${s.tools.count} tools are the same since ${dayOf(s.tools.same_since)}`);
     if (s.tools && s.tools.tokens_about) lines.push(`   its tools take up ${about(s.tools.tokens_about)} of the context`);
     lines.push(`   ${plain(s.page)}`);
@@ -113,7 +114,7 @@ function scanText({ read, sent, servers, not_sent: left, more }, files) {
 function testText(a) {
   const findings = (title, list) => (list && list.length ? ['', `${title}:`, ...list.map((f) => `  - ${plain(f.what)}. ${plain(f.why)}`)] : []);
   const t = a.tools;
-  const facts = [a.server && a.server.name ? `"${plain(a.server.name)}"${a.server.version ? ` ${plain(a.server.version)}` : ''}` : '', t ? `${t.count}${t.more ? ' or more' : ''} tool${t.count === 1 ? '' : 's'}, ${about(t.tokens_about)} of an agent's context` : ''].filter(Boolean).join(', ');
+  const facts = [a.server && a.server.name ? `"${plain(a.server.name)}"${a.server.version ? ` ${plain(a.server.version)}` : ''}` : '', t ? `${t.count}${t.more ? ' or more' : ''} tool${t.count === 1 ? '' : 's'}${t.tokens_about ? `, ${about(t.tokens_about)} of an agent's context` : ''}` : ''].filter(Boolean).join(', ');
   return [
     `${a.ok ? 'OK' : a.answer === 'not_tested' ? 'NOT TESTED' : 'TO MEND'}: ${plain(a.says)}`, facts, ...findings('To mend', a.to_mend), ...findings('Could be better', a.could_be_better),
     ...(a.fine && a.fine.length ? ['', `Fine: ${a.fine.map((f) => plain(f.what)).join('; ')}.`] : []), '', plain(a.our_record || a.to_be_found),
@@ -167,7 +168,9 @@ const COMMANDS = {
       const { results, sent } = await checkOwn(remote.slice(0, 50).map((s) => s.address), { sameHost: true, ...how });
       answer.sent = sent;
       const ids = results.flatMap((r) => (r.listing ? [r.listing.id] : []));
-      const news = ids.length ? (await changes(ids, { since: new Date(Date.now() - days * 86400000 + 3600000), ...how })).changes || [] : [];
+      const told = ids.length ? await changes(ids, { since: new Date(Date.now() - days * 86400000 + 3600000), ...how }) : {};
+      const news = told.changes || [];
+      if (told.more) answer.changes_cut = true; // (there were more than come in one answer)
       answer.servers = results.map((r, i) => {
         const mine = r.listing;
         // (The address as it is listed, which everybody may see. Of one that is not listed the host alone: what this prints may be passed on, and the path can hold a key.)
