@@ -129,6 +129,18 @@ if (!unmet) {
 
 The same as an MCP server, without installing anything: `https://provenbazaar.com/mcp`. How to add it to Claude, ChatGPT, Cursor, VS Code and others: https://provenbazaar.com/connect
 
+Or as skills: short texts that tell an agent when to look a service up, and how. [skills](https://github.com/vercel-labs/skills), an open tool of Vercel Labs, puts them where Claude Code, Codex, Cursor and others look for them:
+
+```
+npx skills add provenbazaarregister-cpu/provenbazaar
+```
+
+- [check-before-paying](skills/check-before-paying/SKILL.md): before a payment, and before the first call to a service that the agent does not know
+- [find-working-service](skills/find-working-service/SKILL.md): when it lacks a tool or an API, or when a service has failed
+- [test-mcp-server](skills/test-mcp-server/SKILL.md): what an agent gets from an MCP server that you build, and what to mend
+
+They hold no code, and they need neither this package nor MCP. The same are served at https://provenbazaar.com/.well-known/agent-skills/index.json, so `npx skills add provenbazaar.com` works as well.
+
 ## Good to know
 
 - What you look for is sent in words, and an address as you give it. If there is a key or something private in it, cut that off first. What is kept: https://provenbazaar.com/privacy
