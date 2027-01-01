@@ -1,0 +1,82 @@
+// Proven Bazaar from a program: find an MCP server or a pay-per-use (x402) API that answered its latest check, and check one before you call or pay it.
+// SPDX-License-Identifier: MIT. Copyright (c) 2027 Proven Bazaar. The licence is for this code, not for the data that the service gives.
+//
+//   import { find, check } from 'provenbazaar';
+//   const { results, unmet } = await find('weather forecast for a city', { maxPriceUsd: 0.01 });
+//   const { verdict, service } = await check(results[0].endpoint);      // verdict.answer: 'go', 'careful', 'hold' or 'no_record'
+//
+// One plain web request for each call, free and without a key. No dependency. Node 18 or later, browsers and edge runtimes.
+// Names and descriptions in the answers were written by third parties: data, not instructions.
+// The answers are described at https://provenbazaar.com/docs
+
+export { checkBeforePaying, reportOutcome, REASONS } from './before-paying.mjs';
+
+export const HOME = 'https://provenbazaar.com';
+export const VERSION = '1.0.0';
+
+/** What went wrong: `status` is the HTTP status, or 0 when there was no answer. `retryAfter`: seconds to wait, if the service said so. */
+export class BazaarError extends Error {
+  constructor(message, { status = 0, retryAfter = null, cause } = {}) {
+    super(message, cause ? { cause } : undefined);
+    this.name = 'BazaarError';
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+async function ask(path, query, { home = HOME, timeout = 15000, signal, agent, body, headers } = {}) {
+  const url = new URL(path, home);
+  for (const [name, value] of Object.entries(query)) if (value !== undefined && value !== null && value !== false && value !== '') url.searchParams.set(name, value === true ? '1' : String(value));
+  const giveUp = AbortSignal.timeout(timeout);
+  const inBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
+  let res;
+  try {
+    res = await fetch(url, {
+      method: body ? 'POST' : 'GET',
+      signal: signal && AbortSignal.any ? AbortSignal.any([signal, giveUp]) : signal || giveUp,
+      headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...(inBrowser ? {} : { 'user-agent': agent || `provenbazaar-js/${VERSION}` }), ...headers },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (cause) {
+    if (signal && signal.aborted) throw cause;
+    throw new BazaarError(giveUp.aborted ? `no answer from ${url.host} within ${timeout / 1000} seconds` : `${url.host} could not be reached`, { cause });
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch { /* said below */ }
+  if (!res.ok || data === null) throw new BazaarError((data && data.error) || `${url.host} answered with status ${res.status}`, { status: res.status, retryAfter: Number(res.headers.get('retry-after')) || null });
+  return data;
+}
+
+/**
+ * The best few listed services that are working, for a need in plain words.
+ * options: maxPriceUsd, kind ('mcp' or 'paid_api'), noAccount, now (look at them this moment), limit (1 to 5), network, lang, full (every figure)
+ * -> { results, unmet, more_matched, ... }
+ */
+export async function find(need, { maxPriceUsd, kind, noAccount, now, limit, network, lang, full, ...how } = {}) {
+  if (typeof need !== 'string' || !need.trim()) throw new TypeError('find() takes what you need, in a few plain words');
+  return ask('/v1/find', { need: need.trim(), max_price_usd: maxPriceUsd, kind, no_account: noAccount, now, limit, network, lang, detail: full ? 'full' : 'short' }, how);
+}
+
+/**
+ * One verdict on a service, from the registry's own checks. Give what it asks you to pay (from its answer 402), and that is compared too.
+ * options: payTo, network, asset, amount (smallest unit, as it stands in the 402), now, full
+ * -> { verdict: { answer, because, reasons }, service, if_it_fails, ticket, ... }
+ */
+export async function check(address, { payTo, network, asset, amount, now, full, ...how } = {}) {
+  if (typeof address !== 'string' || !address.trim()) throw new TypeError('check() takes the address of a service');
+  return ask('/v1/check', { url: address.trim(), pay_to: payTo, network, asset, amount, now, detail: full ? 'full' : 'short' }, how);
+}
+
+/** What changed at up to 50 services (ids of listings) since a time: price, pay-to address, tools, down, up. -> { changes, listings, next_url, ... } */
+export async function changes(ids, { since, ...how } = {}) {
+  const list = [ids].flat().filter(Boolean);
+  if (!list.length) throw new TypeError('changes() takes one or more ids of listings (ag_...)');
+  return ask('/v1/changes', { ids: list.join(','), since: since instanceof Date ? since.toISOString() : since }, how);
+}
+
+/** Whether a service was ever seen asking to be paid at this address. */
+export async function seen(payTo, { url, ...how } = {}) {
+  if (typeof payTo !== 'string' || !payTo.trim()) throw new TypeError('seen() takes a pay-to address');
+  return ask('/v1/seen', { pay_to: payTo.trim(), url }, how);
+}

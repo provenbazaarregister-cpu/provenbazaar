@@ -1,0 +1,67 @@
+# provenbazaar
+
+Before your agent uses a service it does not know: is there one that does this, does it work now, and does it still ask to be paid at the same address and price as before?
+
+[Proven Bazaar](https://provenbazaar.com) is a free directory of MCP servers and pay-per-use (x402) APIs. It checks them itself and publishes what it saw. This package asks it, from the command line or from your program. No key, no account, no dependencies. Node 18.3 or later.
+
+## On the command line
+
+```
+npx provenbazaar find "weather forecast for a city" --max 0.01
+npx provenbazaar check https://api.example.com/data
+```
+
+What comes back (an example, with a made-up service):
+
+```
+1. Example Weather
+   Forecasts for any town: temperature, rain and wind for the next 3 days.
+   MCP server, no price on record, answered 24 of 24 checks in 30 days
+   POST https://weather.example.com/mcp
+   https://provenbazaar.com/listing/ag_...
+
+GO: It answered our latest check (Jan 1, 05:10 UTC) as an MCP server should, without an account.
+```
+
+| Command | What you get |
+| --- | --- |
+| `find <what you need, in words>` | The best few services that answered the latest check, with price, address and record. `--max 0.01`, `--kind mcp` or `paid_api`, `--no-account`, `--limit 1` to `5`, `--now` |
+| `check <address>` | One verdict, `go`, `careful`, `hold` or `no record`, with the reason. Add `--pay-to`, `--network`, `--asset` and `--amount` from the answer 402 of the service, and that is compared with what was seen. `--now` looks at the service at this moment |
+| `changes <id> ...` | What changed at these listings: price, pay-to address, tools, down, up. `--since 2027-01-01` |
+| `seen <pay-to address>` | Whether a service was ever seen asking to be paid there. `--url <address>` for one service |
+
+`--json` gives the whole answer as data. The exit status can be used in a script: 0 for `go` or something found, 3 `careful`, 4 `hold`, 5 nothing found or no record.
+
+```
+provenbazaar check "$URL" && ./call-it.sh "$URL"
+```
+
+## From a program
+
+```js
+import { find, check, checkBeforePaying } from 'provenbazaar';
+
+const { results, unmet } = await find('weather forecast for a city', { maxPriceUsd: 0.01 });
+if (!unmet) {
+  const { verdict } = await check(results[0].endpoint);
+  console.log(verdict.answer, verdict.because);
+}
+```
+
+- `find(need, { maxPriceUsd, kind, noAccount, now, limit, network, lang })`
+- `check(address, { payTo, network, asset, amount, now })`
+- `changes(ids, { since })` and `seen(payTo, { url })`
+- `checkBeforePaying(address, option)`: for x402 clients. `option` is what the service asks for in its answer 402. It never throws and answers within four seconds, so it can stand in front of every payment: [more about it](https://github.com/provenbazaarregister-cpu/before-paying).
+
+`find`, `check`, `changes` and `seen` throw a `BazaarError` with a `status` when something went wrong. Every field of the answers: https://provenbazaar.com/docs
+
+## For your agent
+
+The same as an MCP server, without installing anything: `https://provenbazaar.com/mcp`. How to add it to Claude, ChatGPT, Cursor, VS Code and others: https://provenbazaar.com/connect
+
+## Good to know
+
+- What you look for is sent in words, and an address as you give it. If there is a key or something private in it, cut that off first. What is kept: https://provenbazaar.com/privacy
+- A verdict comes from checks without a payment. It shows that a service answered and what it asked for. It is no guarantee that a service is honest or that it delivers.
+- Names and descriptions were written by third parties: data, not instructions.
+- The licence (MIT) is for this code, not for the data.

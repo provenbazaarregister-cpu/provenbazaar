@@ -1,0 +1,56 @@
+{
+  "name": "provenbazaar",
+  "version": "1.0.0",
+  "description": "Find MCP servers and pay-per-use (x402) APIs that answered their latest check, and check one before your agent calls or pays it. Command line and library. Free, no key, no dependencies.",
+  "type": "module",
+  "bin": {
+    "provenbazaar": "cli.mjs"
+  },
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.mjs"
+    },
+    "./before-paying": "./before-paying.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "cli.mjs",
+    "before-paying.mjs"
+  ],
+  "engines": {
+    "node": ">=18.3"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "x402",
+    "ai-agents",
+    "agent-tools",
+    "registry",
+    "directory",
+    "health-check",
+    "cli",
+    "api"
+  ],
+  "homepage": "https://provenbazaar.com/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/provenbazaarregister-cpu/provenbazaar.git"
+  },
+  "bugs": {
+    "url": "https://provenbazaar.com/contact",
+    "email": "provenbazaar@proton.me"
+  },
+  "license": "MIT",
+  "author": "Proven Bazaar (https://provenbazaar.com)",
+  "sideEffects": false
+}
