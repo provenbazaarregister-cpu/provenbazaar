@@ -28,6 +28,9 @@ jobs:
           node-version: 24
       - run: node cli.mjs find "weather forecast for a city" --max 0.01 --limit 2
       - run: node cli.mjs find "web search" --kind mcp --no-account --limit 1 --json
+      # As somebody runs it who has only the address.
+      - run: npx --yes https://provenbazaar.com/provenbazaar.tgz find "web search" --kind mcp --limit 1
+        working-directory: ${{ runner.temp }}
       - run: |
           node --input-type=module -e '
           import { execFileSync } from "node:child_process";
