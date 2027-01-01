@@ -13,13 +13,14 @@ npx github:provenbazaarregister-cpu/provenbazaar test https://example.com/mcp
 It asks the server the way an agent does, at this moment, and says what came of it (an example, with a made-up server):
 
 ```
-TO MEND: An agent can use it now, without an account.
+TO MEND: It answers without an account, and programs built with the official TypeScript SDK cannot use it.
 "Acme Notes" 2.1.0, 5 tools, about 800 tokens of an agent's context
 
 To mend:
-  - Tools without a description. export: an agent chooses a tool by its description. Say what it does, and when to use it.
+  - Inputs without a valid schema. export: inputSchema.type is missing, and has to be "object". ...
 
 Could be better:
+  - Tools without a description. export: an agent chooses a tool by its description. Say what it does, and when to use it.
   - Tools that do not say whether they change something. 2 of 5 tools have neither readOnlyHint nor destructiveHint in their annotations. ...
 
 Fine: It opens a conversation; It tells newer clients that it speaks the older protocol; It shows 5 tools; The list costs an agent about 800 tokens.
