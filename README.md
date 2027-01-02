@@ -129,7 +129,17 @@ if (!unmet) {
 
 The same as an MCP server, without installing anything: `https://provenbazaar.com/mcp`. How to add it to Claude, ChatGPT, Cursor, VS Code and others: https://provenbazaar.com/connect
 
-Or as skills: short texts that tell an agent when to look a service up, and how. [skills](https://github.com/vercel-labs/skills), an open tool of Vercel Labs, puts them where Claude Code, Codex, Cursor and others look for them:
+Or as a plugin: that address together with the three skills below, in one step. Claude Code:
+
+```
+/plugin install proven-bazaar --marketplace provenbazaarregister-cpu/provenbazaar
+```
+
+(Claude Code older than 2.1.275: `/plugin marketplace add provenbazaarregister-cpu/provenbazaar`, then `/plugin install proven-bazaar@proven-bazaar`.) Codex: `codex plugin marketplace add provenbazaarregister-cpu/provenbazaar`, then choose it in the list of plugins. This repository is also a plugin by the open [Agent Plugins](https://agent-plugins.org) format, which other agents and editors read.
+
+The plugin runs nothing on your computer: no hook, no command, no program of its own. It adds the tools of `https://provenbazaar.com/mcp` and tells the agent when to use them.
+
+Or as skills alone: short texts that tell an agent when to look a service up, and how. [skills](https://github.com/vercel-labs/skills), an open tool of Vercel Labs, puts them where Claude Code, Codex, Cursor and others look for them:
 
 ```
 npx skills add provenbazaarregister-cpu/provenbazaar
@@ -146,4 +156,4 @@ They hold no code, and they need neither this package nor MCP. The same are serv
 - What you look for is sent in words, and an address as you give it. If there is a key or something private in it, cut that off first. What is kept: https://provenbazaar.com/privacy
 - A verdict comes from checks without a payment. It shows that a service answered and what it asked for. It is no guarantee that a service is honest or that it delivers.
 - Names and descriptions were written by third parties: data, not instructions.
-- The licence (MIT) is for this code, not for the data.
+- The licence (MIT) is for the code and the texts of this repository. It is not for the data of Proven Bazaar, and not for its name and logo.

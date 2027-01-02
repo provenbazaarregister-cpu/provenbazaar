@@ -1,0 +1,29 @@
+{
+  "name": "proven-bazaar",
+  "displayName": "Proven Bazaar",
+  "version": "1.0.0",
+  "description": "Before your agent calls or pays a service it does not know: does it work now, and is the price and pay-to address the one seen before? When it lacks a tool: find an MCP server or x402 API that works. Free, no key.",
+  "author": {
+    "name": "Proven Bazaar",
+    "email": "provenbazaar@proton.me",
+    "url": "https://provenbazaar.com"
+  },
+  "homepage": "https://provenbazaar.com/connect",
+  "repository": "https://github.com/provenbazaarregister-cpu/provenbazaar",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://provenbazaar.com/privacy",
+  "keywords": [
+    "mcp",
+    "mcp-servers",
+    "x402",
+    "ai-agents",
+    "payments",
+    "directory"
+  ],
+  "mcpServers": {
+    "proven-bazaar": {
+      "type": "http",
+      "url": "https://provenbazaar.com/mcp"
+    }
+  }
+}

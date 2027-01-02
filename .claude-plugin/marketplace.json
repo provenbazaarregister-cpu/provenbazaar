@@ -1,0 +1,18 @@
+{
+  "name": "proven-bazaar",
+  "description": "The plugin of Proven Bazaar, a free directory of MCP servers and x402 APIs that are checked every day",
+  "owner": {
+    "name": "Proven Bazaar",
+    "email": "provenbazaar@proton.me",
+    "url": "https://provenbazaar.com"
+  },
+  "plugins": [
+    {
+      "name": "proven-bazaar",
+      "displayName": "Proven Bazaar",
+      "source": "./",
+      "description": "Before your agent calls or pays a service it does not know: does it work now, and is the price and pay-to address the one seen before? When it lacks a tool: find an MCP server or x402 API that works. Free, no key.",
+      "category": "development"
+    }
+  ]
+}

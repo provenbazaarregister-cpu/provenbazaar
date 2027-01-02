@@ -1,0 +1,20 @@
+{
+  "name": "proven-bazaar",
+  "interface": {
+    "displayName": "Proven Bazaar"
+  },
+  "plugins": [
+    {
+      "name": "proven-bazaar",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/provenbazaarregister-cpu/provenbazaar.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
