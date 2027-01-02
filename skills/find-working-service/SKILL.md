@@ -25,12 +25,24 @@ You can add:
 ## Read the answer
 
 - `results` holds the best fit first. `call` says how to call it, and for a paid service the network, the token and the pay-to address as last seen.
+- `takes`: the inputs of its first tools, or (in `call`) of a paid request, such as "city, days?". A "?" stands behind what may be left out. It is not there when the service does not say.
 - `"fit": "partial"`: it lacks the words in `lacks`. Make sure that it still does what you need.
 - `"unmet": true`: nothing that works really fits. Say so, or word the need in another way.
 - `"needs_account": true`: it wants an account or a key first. `"may_need_account": true`: it let us in without one, but its description speaks of one.
 - `"price_usd": null`: no price is on record. That does not mean that it is free.
 
 Before you pay one, look it up once more with what it asks for: `https://provenbazaar.com/v1/check?url=<its address>&detail=short` says go, careful or hold.
+
+## Call an MCP server without adding it
+
+Many servers take a call at once, by a plain request:
+
+```
+curl -s <endpoint> -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<tool>","arguments":{"city":"Lagos"}}}'
+```
+
+When one answers that it is not initialized, send `initialize` first and repeat the header `mcp-session-id` of its answer. `tools/list` in place of `tools/call` gives the whole description of each tool.
 
 ## Good to know
 

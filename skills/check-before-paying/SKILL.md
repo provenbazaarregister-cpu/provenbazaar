@@ -1,6 +1,6 @@
 ---
 name: check-before-paying
-description: "Look up a service before you call or pay it: an MCP server, or an API that answers 402 and asks for payment (x402). One request says go, careful or hold, with the reason in a line, and compares the price and the pay-to address with what was seen before. Use it before every payment to a service and before the first call to one you do not know."
+description: "Look up a service before you call or pay it: an MCP server, or an API that answers 402 and asks for payment (x402). One request says go, careful or hold, with the reason in a line, and compares the price and the pay-to address with what was seen before. Use it before every payment to a service, before the first call to one you do not know, and before you add an MCP server that somebody gave you the address of."
 ---
 
 # Check a service before you call or pay it
